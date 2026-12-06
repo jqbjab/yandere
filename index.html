@@ -158,7 +158,7 @@
   var DRY_MS = 7000, BAKE_AGE = 3200;
   // Settled blood is baked onto static layers (one per ~1.2s). Each layer fades out steadily, so blood
   // slowly dries away instead of lingering, and nothing is ever deleted just because you've drawn a lot.
-  var layers = [], pool = [], GEN_MS = 1200, FADE_START = 0, LIFE = 9000;
+  var layers = [], pool = [], GEN_MS = 1200, FADE_START = 0, LIFE = 7500;
 
   function sizeCanvas() {
     if (!ctx) return;
@@ -181,13 +181,22 @@
   }
   function add(o) { bl.push(o); if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(loop); } }
 
+  var recentDrips = [];                           // keeps drips spaced out so the screen never fills with streaks
+  function canDrip(x) {
+    var now = performance.now(), i, n = 0;
+    recentDrips = recentDrips.filter(function (d) { return now - d.t < 3500; });
+    for (i = 0; i < recentDrips.length; i++) { n++; if (Math.abs(recentDrips[i].x - x) < 60) return false; }
+    if (n >= 9) return false;
+    recentDrips.push({ x: x, t: now });
+    return true;
+  }
   function splat(x, y, r) {
     add(mkBlob(x, y, r));
-    if (Math.random() < 0.3) {                      // flung satellite droplets
-      var k = 1 + (Math.random() * 3 | 0);
-      while (k--) { var a = rnd(0, 6.28), d = rnd(r + 4, r + 20); add(mkBlob(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(0.7, 1.8))); }
+    if (Math.random() < 0.1) {                      // an occasional flung droplet
+      var a = rnd(0, 6.28), d = rnd(r + 4, r + 14);
+      add(mkBlob(x + Math.cos(a) * d, y + Math.sin(a) * d, rnd(0.8, 1.6)));
     }
-    if (r > 2.6 && Math.random() < 0.24 && !isReduced()) add(mkDrip(x, y + r * 0.3, Math.max(2, r * 0.7), rnd(180, 560)));
+    if (r > 2.4 && Math.random() < 0.2 && !isReduced() && canDrip(x)) add(mkDrip(x, y + r * 0.3, Math.max(1.8, r * 0.55), rnd(110, 320)));
   }
 
   function bloodColor(age) {                        // fresh = bright wet red, then dries dark
@@ -286,16 +295,10 @@
   }
   function loop(now) {
     var dt = Math.min(48, now - lastT); lastT = now;
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    var i, o, age;
-    for (i = 0; i < layers.length; i++) {            // old blood: full strength for a long time, then a slow fade
-      var L = layers[i], la = now - L.t;
-      var al = la < FADE_START ? 1 : 1 - (la - FADE_START) / (LIFE - FADE_START);
-      if (al <= 0) { pool.push(L); layers.splice(i, 1); i--; continue; }
-      ctx.globalAlpha = al;
-      ctx.drawImage(L.c, 0, 0, window.innerWidth, window.innerHeight);
-    }
-    var keep = [];
+    var i, o, age, keep = [];
+    // 1) advance drips and bake anything that has settled. This must happen BEFORE drawing, otherwise an item that was
+    //    just baked is missing for one frame (it left the live list but the layer was already drawn), which showed up as
+    //    a flickering ghost trail whenever the mouse was moving.
     while (bl.length > MAXB) bake(bl.shift(), now);   // too much on screen: settle the oldest, never delete it
     for (i = 0; i < bl.length; i++) {
       o = bl[i]; age = now - o.t;
@@ -306,12 +309,24 @@
         else o.y += (0.012 + 0.05 * Math.sin(Math.min(1, p + 0.08) * 3.1416) * (1.15 - p)) * dt * (1.3 + o.r * 0.35);
       }
       if (age >= BAKE_AGE && (o.k !== 1 || o.done)) { bake(o, now); continue; }
-      ctx.globalAlpha = 0.94;
-      if (o.k === 0) drawBlob(o, age); else if (o.k === 2) drawSmear(o, age); else drawDrip(o, age);
       keep.push(o);
     }
-    ctx.globalAlpha = 1;
     bl = keep;
+    // 2) draw: old blood layers (slowly fading), then the live items on top
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    for (i = 0; i < layers.length; i++) {
+      var L = layers[i], la = now - L.t;
+      var al = la < FADE_START ? 1 : 1 - (la - FADE_START) / (LIFE - FADE_START);
+      if (al <= 0) { pool.push(L); layers.splice(i, 1); i--; continue; }
+      ctx.globalAlpha = al;
+      ctx.drawImage(L.c, 0, 0, window.innerWidth, window.innerHeight);
+    }
+    for (i = 0; i < bl.length; i++) {
+      o = bl[i]; age = now - o.t;
+      ctx.globalAlpha = 0.94;
+      if (o.k === 0) drawBlob(o, age); else if (o.k === 2) drawSmear(o, age); else drawDrip(o, age);
+    }
+    ctx.globalAlpha = 1;
     if (bl.length || layers.length) requestAnimationFrame(loop); else running = false;
   }
 
@@ -320,14 +335,14 @@
   var prevPX = 0, prevPY = 0;
   function bloodTrail(x, y) {
     if (!haveDrop) { lastDropX = x; lastDropY = y; prevPX = x; prevPY = y + 5; haveDrop = true; return; }
-    var dx = x - lastDropX, dy = y - lastDropY, dist = Math.sqrt(dx * dx + dy * dy), STEP = 7;
+    var dx = x - lastDropX, dy = y - lastDropY, dist = Math.sqrt(dx * dx + dy * dy), STEP = 11;
     if (dist < STEP) return;
     var n = Math.min(Math.floor(dist / STEP), 10);       // fill gaps when the mouse moves fast
     for (var i = 1; i <= n; i++) {
-      var r = Math.random() < 0.12 ? rnd(6, 9) : rnd(2.6, 5.4);
+      var r = Math.random() < 0.06 ? rnd(4.5, 6.5) : rnd(1.8, 3.6);
       var px = lastDropX + dx * i / n + rnd(-1.5, 1.5), py = lastDropY + dy * i / n + 5 + rnd(-1.5, 1.5);
       // the smear joins the previous splat to this one, so the trail follows the mouse path with no zigzag
-      if (Math.random() < 0.7) add({ k: 2, x1: prevPX, y1: prevPY, x2: px, y2: py, w: r * rnd(0.6, 1.0), t: performance.now() });
+      if (Math.random() < 0.85) add({ k: 2, x1: prevPX, y1: prevPY, x2: px, y2: py, w: Math.max(1.6, r * rnd(0.5, 0.8)), t: performance.now() });
       splat(px, py, r);
       prevPX = px; prevPY = py;
     }
@@ -337,9 +352,10 @@
     clearInterval(bleedTimer);
     bleedTimer = setInterval(function () {
       if (!cur.classList.contains("on") || mx < 0 || isReduced()) return;
-      add(mkBlob(mx + rnd(-3, 3), my + 17, rnd(2, 3.6)));
-      add(mkDrip(mx + rnd(-3, 3), my + 18, rnd(2, 3.2), rnd(90, 280)));
-    }, 1100);
+      var bx = mx + rnd(-3, 3);
+      add(mkBlob(bx, my + 17, rnd(2, 3.2)));
+      if (canDrip(bx)) add(mkDrip(bx, my + 18, rnd(1.8, 2.6), rnd(110, 300)));
+    }, 2400);
   }
   el.addEventListener("mousemove", function (e) {
     cur.classList.add("on", "beat");
@@ -349,7 +365,7 @@
   }, { passive: true });
   function resetCursor() {
     cur.classList.remove("on", "beat"); cv.classList.remove("on"); haveDrop = false;
-    clearInterval(bleedTimer); bl = []; layers = []; pool = []; mx = my = -1;
+    clearInterval(bleedTimer); bl = []; layers = []; pool = []; recentDrips = []; mx = my = -1;
     if (ctx) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
