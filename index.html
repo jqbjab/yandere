@@ -49,18 +49,31 @@
   #ysec .y-cracks path{fill:none;stroke-linecap:round;stroke-linejoin:round;
     stroke-dasharray:1;stroke-dashoffset:1;animation:y-draw .32s cubic-bezier(.2,.7,.3,1) forwards}
   @keyframes y-draw{to{stroke-dashoffset:0}}
-  #ysec.out{animation:y-out .5s steps(1,end) forwards;pointer-events:none}
+  #ysec.out{animation:y-out .65s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none}
+  /* clean exit: a quick horizontal glitch with colour split, then a smooth blur-fade into the page underneath */
   @keyframes y-out{
-    0%{transform:none;background:#050003}
-    10%{transform:translate(-3vw,0) skewX(10deg);background:#fff}
-    20%{transform:translate(2vw,1vh);background:#000}
-    30%{transform:translate(-1vw,-1vh) skewX(-8deg);background:#c8002a}
-    40%{transform:translate(4vw,0);background:#050003;clip-path:inset(0 0 40% 0)}
-    50%{transform:translate(-3vw,0);background:#fff;clip-path:inset(30% 0 0 0)}
-    60%{background:#000;clip-path:inset(0 0 60% 0)}
-    70%{transform:translate(2vw,0);background:#c8002a;clip-path:inset(45% 0 10% 0)}
-    80%{transform:none;background:#050003;clip-path:inset(0 0 85% 0)}
-    100%{clip-path:inset(0 0 100% 0);opacity:0}}
+    0%{opacity:1;filter:none}
+    10%{opacity:1;filter:saturate(1.5) contrast(1.1)}
+    22%{opacity:.96;filter:saturate(1.3) hue-rotate(-10deg)}
+    34%{opacity:.85;filter:blur(.6px)}
+    55%{opacity:.5;filter:blur(2px)}
+    100%{opacity:0;filter:blur(5px)}}
+  /* only the contents jitter, so the overlay's edges never pull away from the screen */
+  #ysec.out .y-box,#ysec.out .y-cracks,#ysec.out #ybld{animation:y-jit .65s ease-out forwards}
+  @keyframes y-jit{
+    0%{transform:none}
+    10%{transform:translate(-1.2vw,0) skewX(3deg)}
+    22%{transform:translate(.9vw,0) skewX(-2deg)}
+    34%{transform:translate(-.5vw,0) skewX(1deg)}
+    55%{transform:translate(.25vw,0)}
+    100%{transform:none}}
+  #ysec.out .y-main{animation:y-split .65s ease-out forwards}
+  @keyframes y-split{
+    0%{text-shadow:0 0 18px rgba(200,0,40,.6)}
+    12%{text-shadow:5px 0 rgba(255,0,60,.85),-5px 0 rgba(0,229,255,.7),0 0 18px rgba(200,0,40,.6)}
+    28%{text-shadow:-4px 0 rgba(255,0,60,.7),4px 0 rgba(0,229,255,.6),0 0 18px rgba(200,0,40,.5)}
+    55%{text-shadow:2px 0 rgba(255,0,60,.5),-2px 0 rgba(0,229,255,.4),0 0 14px rgba(200,0,40,.3)}
+    100%{text-shadow:0 0 0 rgba(200,0,40,0)}}
   #ysec.hit .y-box,#ysec.hit .y-cracks{animation:y-hit .22s steps(1,end)}
   @keyframes y-hit{0%{transform:translate(0)}25%{transform:translate(-9px,4px)}
     50%{transform:translate(8px,-5px)}75%{transform:translate(-4px,2px)}100%{transform:none}}
@@ -71,7 +84,7 @@
     96%{transform:translate(4px,-2px)}98%{transform:translate(-2px,0)}}
   @keyframes y-blink{0%,90%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
   @media (prefers-reduced-motion:reduce){
-    #ysec.on,#ysec .y-main,#ysec .y-eye,#ysec.out,
+    #ysec.on,#ysec .y-main,#ysec .y-eye,#ysec.out,#ysec.out .y-box,#ysec.out .y-cracks,#ysec.out #ybld,#ysec.out .y-main,
     #ysec.hit .y-box,#ysec.hit .y-cracks{animation:none}
     #ysec .y-cracks path{animation:none;stroke-dashoffset:0}}
 
@@ -769,8 +782,9 @@
     stopGiggle();
     if (isReduced()) return finish();
     closing = true;
+    clearInterval(bleedTimer);               // no new blood while it fades out
     el.classList.add("out");
-    setTimeout(finish, 500);
+    setTimeout(finish, 650);
   }
 
   el.addEventListener("click", close);
