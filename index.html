@@ -410,7 +410,7 @@
 
   // ---- Stalker mode: the page randomly glitches/flickers, Yandere Simulator style ----
   // Time only counts while the tab is visible, and the gaps shrink smoothly (no sudden jump).
-  var FIRST_FLICKER = 45000;            // ms on the page before the first flicker
+  var FIRST_FLICKER = 45000;            // ms on the page (45s) before the first flicker; nothing glitches earlier
   var GAP_START = [6000, 22000];        // random wait between flickers at first (ms)
   var GAP_END   = [1500, 6000];         // ...and once it has fully "noticed" you
   var RAMP = 90000;                     // ms over which it goes from START to END
@@ -522,6 +522,8 @@
 
   function schedule(wait) {
     clearTimeout(timer);
+    // never fire before FIRST_FLICKER of visible time has passed (pageStart already excludes hidden time)
+    wait = Math.max(wait, pageStart + FIRST_FLICKER - Date.now());
     timer = setTimeout(function () {
       burst();
       var d = dread();
