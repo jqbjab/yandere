@@ -92,13 +92,13 @@
   #yflick.on{display:block}
   /* Frames blend with the page underneath instead of covering it, so the site's own layout and text stay readable
      and it looks like the page itself glitched. pg-dark / pg-light are set per frame from the page's real background. */
-  #yflick.f-red{background:#c8002a}
+  #yflick.f-red{background:#c8002a;opacity:.45}
   #yflick.f-red.pg-dark{mix-blend-mode:screen}        /* dark page: background goes red, light text stays */
   #yflick.f-red.pg-light{mix-blend-mode:multiply}     /* light page: background goes red, dark text stays */
-  #yflick.f-black{background:#000;opacity:.88}
-  #yflick.f-inv{background:#fff;mix-blend-mode:difference}
+  #yflick.f-black{background:#000;opacity:.4}
+  #yflick.f-inv{background:#fff;mix-blend-mode:difference;opacity:.4}
   #yflick.f-face{background:#000 url(./favicon.png) center/cover no-repeat;image-rendering:pixelated;
-    filter:contrast(1.4) saturate(0)}
+    filter:contrast(1.2) saturate(0);opacity:.5}
   #yflick.f-face.pg-dark{mix-blend-mode:screen}
   #yflick.f-face.pg-light{mix-blend-mode:multiply}
   #yflick.f-face::after{content:"";position:absolute;inset:0;background:#c8002a;mix-blend-mode:multiply}
@@ -415,8 +415,8 @@
   // ---- Stalker mode: the page randomly glitches/flickers, Yandere Simulator style ----
   // Time only counts while the tab is visible, and the gaps shrink smoothly (no sudden jump).
   var FIRST_FLICKER = 45000;            // ms on the page (45s) before the first flicker; nothing glitches earlier
-  var GAP_START = [6000, 22000];        // random wait between flickers at first (ms)
-  var GAP_END   = [1500, 6000];         // ...and once it has fully "noticed" you
+  var GAP_START = [10000, 30000];        // random wait between flickers at first (ms)
+  var GAP_END   = [4000, 12000];         // ...and once it has fully "noticed" you
   var RAMP = 90000;                     // ms over which it goes from START to END
   var pageStart = Date.now(), hiddenAt = document.hidden ? Date.now() : 0, timer = 0, bursting = false;  // if the page loads in a background tab, that time must not count
 
@@ -439,7 +439,7 @@
   // ---- Glitching mouse: the real cursor is left alone; glitchy ghost pointers jitter around it ----
   var ARROW = "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28' viewBox='0 0 20 28'>" +
     "<path d='M1 1L1 21L6 16.5L9.5 25L13 23.5L9.5 15.5L16 15.5Z' fill='COL' stroke='#000' stroke-width='1' stroke-linejoin='round'/></svg>";
-  var ptrs = [["#c8002a", 0.9], ["#00e5ff", 0.8], ["#f2ecec", 0.9]].map(function (c) {
+  var ptrs = [["#c8002a", 0.6], ["#00e5ff", 0.5], ["#f2ecec", 0.55]].map(function (c) {
     var p = document.createElement("div");
     p.className = "y-ptr";
     p.setAttribute("aria-hidden", "true");
@@ -455,11 +455,11 @@
   function glitchCursor() {                           // ghost pointers jump/stretch/tear away from the real one
     if (mouseX < 0) return;
     ptrs.forEach(function (p, i) {
-      var far = i === 2 ? rnd(20, 90) : rnd(4, 26);
+      var far = i === 2 ? rnd(14, 50) : rnd(4, 16);
       var ang = rnd(0, Math.PI * 2);
       var x = mouseX + Math.cos(ang) * far, y = mouseY + Math.sin(ang) * far * 0.6;
-      p.style.transform = "translate(" + x.toFixed(0) + "px," + y.toFixed(0) + "px) skewX(" + rnd(-25, 25).toFixed(0) +
-        "deg) scale(" + rnd(0.8, 1.6).toFixed(2) + "," + rnd(0.7, 1.9).toFixed(2) + ")";
+      p.style.transform = "translate(" + x.toFixed(0) + "px," + y.toFixed(0) + "px) skewX(" + rnd(-12, 12).toFixed(0) +
+        "deg) scale(" + rnd(0.9, 1.3).toFixed(2) + "," + rnd(0.8, 1.4).toFixed(2) + ")";
       p.classList.add("on");
     });
   }
@@ -519,14 +519,14 @@
     if (bursting || isReduced() || document.hidden || el.classList.contains("on")) return;
     bursting = true;
     var d = dread();
-    var n = Math.round(lerp(rnd(3, 6), rnd(5, 9), d));
+    var n = Math.round(lerp(rnd(2, 4), rnd(3, 6), d));
     (function next(i, prev) {
       if (i >= n || isReduced() || document.hidden || el.classList.contains("on")) {
         clearFlick(); bursting = false; return;      // stop cleanly if the overlay/tab/setting changed
       }
       var st = i === 0 ? (Math.random() < 0.5 ? "f-red" : "f-black") : pickState(prev);  // soft "tell" first
-      frame(st, rnd(30, 95), function () {
-        setTimeout(function () { next(i + 1, st); }, rnd(40, 130));
+      frame(st, rnd(35, 80), function () {
+        setTimeout(function () { next(i + 1, st); }, rnd(70, 180));
       });
     })(0, "");
   }
